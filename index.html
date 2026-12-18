@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d12">
+  <meta name="description" content="Cualto — Control financiero personal multimoneda 100% offline-first.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Cualto">
+  <title>Cualto</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Vista: Registro / Inicio de sesión local -->
+  <section id="auth-view" class="auth-screen hidden" aria-label="Acceso local">
+    <div class="auth-card">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="32" height="32">
+            <path d="M31 15a11 11 0 1 0 0 18" fill="none" stroke="#10b981" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="33" cy="24" r="3.2" fill="#f59e0b"/>
+            <path d="M23 10v4M23 34v4" stroke="#3b82f6" stroke-width="3.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Cualto</h1>
+          <p class="brand-sub">Tus finanzas multimoneda, 100% en tu dispositivo</p>
+        </div>
+      </div>
+
+      <div id="auth-mode-badge" class="pill-badge badge-emerald">Registro inicial offline</div>
+
+      <form id="auth-form" class="stack-form" novalidate>
+        <div class="field">
+          <label for="auth-email">Correo electrónico</label>
+          <input id="auth-email" type="email" inputmode="email" autocomplete="email" placeholder="tu@correo.com" required>
+        </div>
+        <div class="field">
+          <label for="auth-password">Clave local</label>
+          <input id="auth-password" type="password" autocomplete="current-password" placeholder="Mínimo 4 caracteres" required>
+        </div>
+        <div id="auth-confirm-wrap" class="field">
+          <label for="auth-password-confirm">Confirmar clave</label>
+          <input id="auth-password-confirm" type="password" autocomplete="new-password" placeholder="Repite tu clave">
+        </div>
+
+        <p class="helper-note">
+          Se guarda únicamente en este teléfono usando almacenamiento local cifrado. No requiere internet ni servidor.
+        </p>
+
+        <button id="auth-submit-btn" type="submit" class="btn btn-primary btn-block">
+          Crear cuenta local
+        </button>
+      </form>
+
+      <div id="auth-reset-wrap" class="auth-footer hidden">
+        <button id="auth-reset-profile-btn" type="button" class="btn-link danger-link">
+          ¿Olvidaste tu clave? Reiniciar datos locales
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Vista: Configuración inicial de saldos -->
+  <section id="setup-view" class="auth-screen hidden" aria-label="Saldos iniciales">
+    <div class="auth-card">
+      <div class="setup-header">
+        <span class="pill-badge badge-amber">Paso final</span>
+        <h2>Saldos iniciales</h2>
+        <p class="muted-text">Indica con cuánto arrancas hoy en cada cuenta. Puedes dejar en 0 las que no uses.</p>
+      </div>
+
+      <form id="setup-form" class="stack-form" novalidate>
+        <div class="setup-grid">
+          <div class="field setup-acc setup-usd">
+            <label for="init-USD">Dólares (USD)</label>
+            <div class="input-prefix">
+              <span>$</span>
+              <input id="init-USD" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="0">
+            </div>
+          </div>
+
+          <div class="field setup-acc setup-usdt">
+            <label for="init-USDT">USDT</label>
+            <div class="input-prefix">
+              <span>₮</span>
+              <input id="init-USDT" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="0">
+            </div>
+          </div>
+
+          <div class="field setup-acc setup-cop">
+            <label for="init-COP">Pesos colombianos (COP)</label>
+            <div class="input-prefix">
+              <span>COP$</span>
+              <input id="init-COP" type="number" step="1" min="0" inputmode="numeric" placeholder="0" value="0">
+            </div>
+          </div>
+
+          <div class="field setup-acc setup-ves">
+            <label for="init-VES">Bolívares (Bs)</label>
+            <div class="input-prefix">
+              <span>Bs</span>
+              <input id="init-VES" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="0">
+            </div>
+          </div>
+        </div>
+
+        <button id="setup-submit-btn" type="submit" class="btn btn-primary btn-block">
+          Guardar saldos y comenzar
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- App Principal -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <div class="top-logo" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="24" height="24">
+            <path d="M31 15a11 11 0 1 0 0 18" fill="none" stroke="#10b981" stroke-width="5.5" stroke-linecap="round"/>
+            <circle cx="33" cy="24" r="3.4" fill="#f59e0b"/>
+          </svg>
+        </div>
+        <span class="top-title">Cualto</span>
+      </div>
+
+      <div class="top-bar-right">
+        <span id="offline-indicator" class="status-chip" title="Estado de almacenamiento">
+          <span class="status-dot"></span>
+          <span id="offline-indicator-text">Offline listo</span>
+        </span>
+        <button id="header-hide-btn" type="button" class="icon-btn" aria-label="Ocultar o mostrar saldos" title="Ocultar / mostrar saldos">
+          <svg id="eye-icon-open" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <svg id="eye-icon-closed" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+            <line x1="1" y1="1" x2="23" y2="23"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- VISTA 1: RESUMEN -->
+      <section id="view-resumen" class="tab-view active" aria-label="Resumen">
+        <!-- Patrimonio Total -->
+        <article class="card hero-card">
+          <div class="hero-top">
+            <div>
+              <span class="hero-label">Patrimonio total estimado</span>
+              <div id="hero-total-amount" class="hero-amount tabular">$0.00</div>
+            </div>
+            <div class="currency-pills" id="display-currency-pills" role="group" aria-label="Moneda de patrimonio">
+              <button type="button" class="cur-pill active" data-cur="USD">USD</button>
+              <button type="button" class="cur-pill" data-cur="USDT">USDT</button>
+              <button type="button" class="cur-pill" data-cur="COP">COP</button>
+              <button type="button" class="cur-pill" data-cur="VES">Bs</button>
+            </div>
+          </div>
+          <div id="hero-rates-strip" class="hero-rates-strip"></div>
+
+          <!-- Botones rápidos -->
+          <div class="quick-actions">
+            <button id="qa-expense" type="button" class="qa-btn qa-expense">
+              <span class="qa-icon">↓</span>
+              <span>Gasto</span>
+            </button>
+            <button id="qa-income" type="button" class="qa-btn qa-income">
+              <span class="qa-icon">↑</span>
+              <span>Ingreso</span>
+            </button>
+            <button id="qa-exchange" type="button" class="qa-btn qa-exchange">
+              <span class="qa-icon">⇄</span>
+              <span>Cambiar</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- Las 4 cuentas -->
+        <section class="section-block">
+          <div class="section-head">
+            <h3>Mis 4 cuentas</h3>
+          </div>
+          <div id="accounts-grid" class="accounts-grid"></div>
+        </section>
+
+        <!-- Resumen de Deudas -->
+        <article class="card debts-summary-card" id="resumen-debts-card">
+          <div class="card-head-row">
+            <h3>Deudas activas</h3>
+            <button id="go-to-debts-btn" type="button" class="btn-link">Ver todo →</button>
+          </div>
+          <div class="debts-summary-grid">
+            <div class="debt-mini debt-mini-in">
+              <span class="debt-mini-label">Te deben</span>
+              <strong id="summary-receivable-total" class="tabular">$0.00</strong>
+              <span id="summary-receivable-count" class="muted-xs">0 pendientes</span>
+            </div>
+            <div class="debt-mini debt-mini-out">
+              <span class="debt-mini-label">Yo debo</span>
+              <strong id="summary-payable-total" class="tabular">$0.00</strong>
+              <span id="summary-payable-count" class="muted-xs">0 pendientes</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Control de gastos semanal / mensual -->
+        <article class="card expense-control-card">
+          <div class="card-head-row">
+            <div>
+              <h3>Control de gastos</h3>
+              <p class="muted-xs">Desglose por clasificación y categoría</p>
+            </div>
+            <div class="seg-control compact" id="summary-period-toggle" role="group" aria-label="Período de gastos">
+              <button type="button" class="seg-btn active" data-period="week">Semana</button>
+              <button type="button" class="seg-btn" data-period="month">Mes</button>
+            </div>
+          </div>
+
+          <div class="expense-total-banner">
+            <span id="summary-expense-period-label" class="muted-text">Total gastado esta semana</span>
+            <strong id="summary-expense-total" class="tabular coral-text">$0.00</strong>
+          </div>
+
+          <div class="sub-block">
+            <h4 class="sub-title">Por clasificación</h4>
+            <div id="classification-breakdown" class="class-breakdown"></div>
+          </div>
+
+          <div class="sub-block">
+            <h4 class="sub-title">Por categoría</h4>
+            <div id="category-chart" class="category-chart"></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- VISTA 2: MOVIMIENTOS -->
+      <section id="view-movimientos" class="tab-view" aria-label="Movimientos">
+        <div class="view-header">
+          <div>
+            <h2>Movimientos</h2>
+            <p class="muted-xs">Historial completo y tasa aplicada en cada operación</p>
+          </div>
+          <button id="mov-add-btn" type="button" class="btn btn-sm btn-primary">+ Nuevo</button>
+        </div>
+
+        <div class="card filters-card">
+          <div class="filter-row">
+            <span class="filter-label">Período</span>
+            <div class="chip-scroll" id="filter-period">
+              <button type="button" class="filter-chip active" data-val="week">Semana</button>
+              <button type="button" class="filter-chip" data-val="month">Mes</button>
+              <button type="button" class="filter-chip" data-val="all">Todo</button>
+            </div>
+          </div>
+          <div class="filter-row">
+            <span class="filter-label">Tipo</span>
+            <div class="chip-scroll" id="filter-type">
+              <button type="button" class="filter-chip active" data-val="all">Todos</button>
+              <button type="button" class="filter-chip" data-val="expense">Gasto</button>
+              <button type="button" class="filter-chip" data-val="income">Ingreso</button>
+              <button type="button" class="filter-chip" data-val="exchange">Cambio</button>
+            </div>
+          </div>
+          <div class="filter-row">
+            <span class="filter-label">Moneda</span>
+            <div class="chip-scroll" id="filter-currency">
+              <button type="button" class="filter-chip active" data-val="all">Todas</button>
+              <button type="button" class="filter-chip" data-val="USD">USD</button>
+              <button type="button" class="filter-chip" data-val="USDT">USDT</button>
+              <button type="button" class="filter-chip" data-val="COP">COP</button>
+              <button type="button" class="filter-chip" data-val="VES">Bs</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="movements-stats" class="movements-stats"></div>
+        <div id="movements-list" class="movements-list"></div>
+      </section>
+
+      <!-- VISTA 3: DEUDAS -->
+      <section id="view-deudas" class="tab-view" aria-label="Deudas">
+        <div class="view-header">
+          <div>
+            <h2>Deudas</h2>
+            <p class="muted-xs">Lleva el control de préstamos y cobros</p>
+          </div>
+          <button id="debt-add-btn" type="button" class="btn btn-sm btn-primary">+ Registrar</button>
+        </div>
+
+        <div class="seg-control full-width" id="debt-direction-tabs" role="tablist">
+          <button type="button" class="seg-btn active" data-dir="receivable" role="tab">Me deben</button>
+          <button type="button" class="seg-btn" data-dir="payable" role="tab">Yo debo</button>
+        </div>
+
+        <div id="debts-banner" class="card debt-tab-banner"></div>
+        <div id="debts-list" class="debts-list"></div>
+      </section>
+
+      <!-- VISTA 4: TASAS Y AJUSTES -->
+      <section id="view-ajustes" class="tab-view" aria-label="Tasas y Ajustes">
+        <div class="view-header">
+          <div>
+            <h2>Tasas y Ajustes</h2>
+            <p id="settings-user-email" class="muted-xs"></p>
+          </div>
+        </div>
+
+        <!-- Tasas de referencia -->
+        <article class="card">
+          <div class="card-head-row">
+            <h3>Tasas de referencia (1 USD =)</h3>
+            <span class="pill-badge badge-blue">Referencia</span>
+          </div>
+          <p class="muted-xs mb-12">Estas tasas prellenan nuevos movimientos y estiman tu patrimonio sin alterar registros pasados.</p>
+          <form id="rates-form" class="stack-form" novalidate>
+            <div class="rates-grid">
+              <div class="field">
+                <label for="rate-COP">Pesos colombianos (COP)</label>
+                <input id="rate-COP" type="number" step="0.01" min="0.0001" inputmode="decimal" required>
+              </div>
+              <div class="field">
+                <label for="rate-VES">Bolívares (Bs)</label>
+                <input id="rate-VES" type="number" step="0.01" min="0.0001" inputmode="decimal" required>
+              </div>
+              <div class="field">
+                <label for="rate-USDT">USDT</label>
+                <input id="rate-USDT" type="number" step="0.0001" min="0.0001" inputmode="decimal" required>
+              </div>
+            </div>
+            <button id="rates-save-btn" type="submit" class="btn btn-blue btn-block">Guardar tasas de referencia</button>
+          </form>
+        </article>
+
+        <!-- Calculadora rápida -->
+        <article class="card">
+          <div class="card-head-row">
+            <h3>Calculadora rápida</h3>
+            <span class="pill-badge badge-amber">Conversor</span>
+          </div>
+          <div class="calc-box">
+            <div class="calc-row">
+              <div class="field flex-1">
+                <label for="calc-amount">Monto</label>
+                <input id="calc-amount" type="number" step="0.01" min="0" inputmode="decimal" value="100">
+              </div>
+              <div class="field calc-cur-field">
+                <label for="calc-from">De</label>
+                <select id="calc-from">
+                  <option value="USD">USD</option>
+                  <option value="USDT">USDT</option>
+                  <option value="COP">COP</option>
+                  <option value="VES">Bs</option>
+                </select>
+              </div>
+              <button id="calc-swap-btn" type="button" class="icon-btn swap-calc-btn" aria-label="Invertir monedas" title="Invertir">⇄</button>
+              <div class="field calc-cur-field">
+                <label for="calc-to">A</label>
+                <select id="calc-to">
+                  <option value="COP">COP</option>
+                  <option value="VES">Bs</option>
+                  <option value="USDT">USDT</option>
+                  <option value="USD">USD</option>
+                </select>
+              </div>
+            </div>
+            <div class="calc-result-box">
+              <span class="muted-xs">Resultado estimado</span>
+              <strong id="calc-result" class="tabular blue-text">0.00</strong>
+            </div>
+          </div>
+        </article>
+
+        <!-- Categorías personalizadas -->
+        <article class="card">
+          <div class="card-head-row">
+            <h3>Categorías de gastos</h3>
+            <span class="pill-badge badge-amber">Personalizables</span>
+          </div>
+          <div id="settings-categories-list" class="category-chips-readonly"></div>
+          <form id="settings-add-cat-form" class="inline-add-form" novalidate>
+            <input id="settings-new-cat-input" type="text" maxlength="24" placeholder="Nueva categoría (ej. Salud, Mascota)">
+            <button id="settings-new-cat-btn" type="submit" class="btn btn-amber btn-sm">Agregar</button>
+          </form>
+        </article>
+
+        <!-- Respaldo JSON -->
+        <article class="card">
+          <h3>Respaldo y datos locales</h3>
+          <p class="muted-xs mb-12">Exporta una copia JSON de todas tus cuentas, movimientos, categorías, tasas y deudas.</p>
+          <div class="btn-grid-2">
+            <button id="export-json-btn" type="button" class="btn btn-secondary">Exportar JSON</button>
+            <label for="import-json-input" class="btn btn-secondary file-btn-label">
+              Importar JSON
+              <input id="import-json-input" type="file" accept=".json,application/json" class="sr-only">
+            </label>
+          </div>
+          <div class="divider"></div>
+          <div class="btn-stack">
+            <button id="logout-btn" type="button" class="btn btn-outline btn-block">Cerrar sesión</button>
+            <button id="reset-data-btn" type="button" class="btn btn-danger-outline btn-block">Reiniciar todos los datos</button>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <!-- Barra inferior fija -->
+    <nav class="bottom-nav" aria-label="Navegación principal">
+      <button type="button" class="nav-item active" data-tab="resumen">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="9" rx="1.5"/>
+          <rect x="14" y="3" width="7" height="5" rx="1.5"/>
+          <rect x="14" y="12" width="7" height="9" rx="1.5"/>
+          <rect x="3" y="16" width="7" height="5" rx="1.5"/>
+        </svg>
+        <span>Resumen</span>
+      </button>
+
+      <button type="button" class="nav-item" data-tab="movimientos">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="8" y1="6" x2="21" y2="6"/>
+          <line x1="8" y1="12" x2="21" y2="12"/>
+          <line x1="8" y1="18" x2="21" y2="18"/>
+          <circle cx="4" cy="6" r="1"/>
+          <circle cx="4" cy="12" r="1"/>
+          <circle cx="4" cy="18" r="1"/>
+        </svg>
+        <span>Movimientos</span>
+      </button>
+
+      <button id="nav-fab-btn" type="button" class="nav-fab" aria-label="Registrar movimiento">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+      </button>
+
+      <button type="button" class="nav-item" data-tab="deudas">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+        <span>Deudas</span>
+      </button>
+
+      <button type="button" class="nav-item" data-tab="ajustes">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span>Ajustes</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: Registrar Movimiento (Gasto / Ingreso / Cambiar) -->
+  <div id="movement-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mov-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="mov-modal-title">Registrar movimiento</h3>
+        <button id="mov-modal-close" type="button" class="icon-btn" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="seg-control full-width" id="mov-type-tabs" role="tablist">
+        <button type="button" class="seg-btn active" data-movtab="expense">Gasto</button>
+        <button type="button" class="seg-btn" data-movtab="income">Ingreso</button>
+        <button type="button" class="seg-btn" data-movtab="exchange">Cambiar</button>
+      </div>
+
+      <!-- TAB GASTO -->
+      <form id="form-expense" class="stack-form mov-form" novalidate>
+        <div class="field">
+          <label>Cuenta / Moneda</label>
+          <div class="cur-selector" id="exp-currency-group">
+            <button type="button" class="cur-btn active" data-cur="USD">USD</button>
+            <button type="button" class="cur-btn" data-cur="USDT">USDT</button>
+            <button type="button" class="cur-btn" data-cur="COP">COP</button>
+            <button type="button" class="cur-btn" data-cur="VES">Bs</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="exp-amount">Monto</label>
+          <input id="exp-amount" type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="0.00" required>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label>Categoría</label>
+            <button id="exp-toggle-new-cat" type="button" class="btn-link amber-link">+ Nueva categoría</button>
+          </div>
+          <div id="exp-categories-grid" class="chip-grid"></div>
+          <div id="exp-new-cat-row" class="inline-add-form hidden">
+            <input id="exp-new-cat-input" type="text" maxlength="24" placeholder="Ej. Salud, Gimnasio">
+            <button id="exp-new-cat-save" type="button" class="btn btn-amber btn-sm">Crear</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Clasificación</label>
+          <div class="class-selector" id="exp-class-group">
+            <button type="button" class="class-btn active" data-cls="Necesario">Necesario</button>
+            <button type="button" class="class-btn" data-cls="Imprevisto">Imprevisto</button>
+            <button type="button" class="class-btn" data-cls="Capricho">Capricho</button>
+          </div>
+        </div>
+
+        <div class="rate-edit-card">
+          <div class="field">
+            <div class="label-row">
+              <label for="exp-rate" id="exp-rate-label">Tasa aplicada (1 USD =)</label>
+              <span id="exp-usd-preview" class="muted-xs tabular">≈ $0.00 USD</span>
+            </div>
+            <input id="exp-rate" type="number" step="0.0001" min="0.0001" inputmode="decimal" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="exp-note">Nota corta (opcional)</label>
+          <input id="exp-note" type="text" maxlength="80" placeholder="Ej. Mercado semanal, pasaje...">
+        </div>
+
+        <button id="exp-submit-btn" type="submit" class="btn btn-coral btn-block">Guardar gasto</button>
+      </form>
+
+      <!-- TAB INGRESO -->
+      <form id="form-income" class="stack-form mov-form hidden" novalidate>
+        <div class="field">
+          <label>Cuenta / Moneda</label>
+          <div class="cur-selector" id="inc-currency-group">
+            <button type="button" class="cur-btn active" data-cur="USD">USD</button>
+            <button type="button" class="cur-btn" data-cur="USDT">USDT</button>
+            <button type="button" class="cur-btn" data-cur="COP">COP</button>
+            <button type="button" class="cur-btn" data-cur="VES">Bs</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="inc-amount">Monto recibido</label>
+          <input id="inc-amount" type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="0.00" required>
+        </div>
+
+        <div class="field">
+          <label>Tipo de ingreso</label>
+          <div class="chip-grid" id="inc-type-group">
+            <button type="button" class="chip-btn active" data-type="Trabajo">Trabajo</button>
+            <button type="button" class="chip-btn" data-type="Negocio">Negocio</button>
+            <button type="button" class="chip-btn" data-type="Sueldo">Sueldo</button>
+            <button type="button" class="chip-btn" data-type="Ayuda familiar">Ayuda familiar</button>
+            <button type="button" class="chip-btn" data-type="Otro">Otro</button>
+          </div>
+        </div>
+
+        <div class="rate-edit-card">
+          <div class="field">
+            <div class="label-row">
+              <label for="inc-rate" id="inc-rate-label">Tasa referencial (1 USD =)</label>
+              <span id="inc-usd-preview" class="muted-xs tabular">≈ $0.00 USD</span>
+            </div>
+            <input id="inc-rate" type="number" step="0.0001" min="0.0001" inputmode="decimal" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="inc-note">Nota corta (opcional)</label>
+          <input id="inc-note" type="text" maxlength="80" placeholder="Ej. Pago quincena, cliente...">
+        </div>
+
+        <button id="inc-submit-btn" type="submit" class="btn btn-primary btn-block">Guardar ingreso</button>
+      </form>
+
+      <!-- TAB CAMBIAR -->
+      <form id="form-exchange" class="stack-form mov-form hidden" novalidate>
+        <div class="exchange-pair-row">
+          <div class="field flex-1">
+            <label for="exc-src-cur">Cuenta origen</label>
+            <select id="exc-src-cur">
+              <option value="USD">Dólares (USD)</option>
+              <option value="USDT">USDT</option>
+              <option value="COP">Pesos (COP)</option>
+              <option value="VES">Bolívares (Bs)</option>
+            </select>
+          </div>
+
+          <button id="exc-swap-btn" type="button" class="icon-btn swap-exc-btn" aria-label="Intercambiar cuentas" title="Intercambiar">⇄</button>
+
+          <div class="field flex-1">
+            <label for="exc-dst-cur">Cuenta destino</label>
+            <select id="exc-dst-cur">
+              <option value="COP" selected>Pesos (COP)</option>
+              <option value="VES">Bolívares (Bs)</option>
+              <option value="USDT">USDT</option>
+              <option value="USD">Dólares (USD)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="exc-src-amount">Monto entregado (<span id="exc-src-unit">USD</span>)</label>
+          <input id="exc-src-amount" type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="0.00" required>
+        </div>
+
+        <div class="rate-edit-card">
+          <div class="field">
+            <div class="label-row">
+              <label for="exc-rate">Tasa de cambio</label>
+              <span id="exc-rate-formula" class="pill-badge badge-blue">1 USD = X COP</span>
+            </div>
+            <input id="exc-rate" type="number" step="0.0001" min="0.0001" inputmode="decimal" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="exc-dst-amount">Monto destino recibido (<span id="exc-dst-unit">COP</span>)</label>
+          <input id="exc-dst-amount" type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="0.00" required>
+        </div>
+
+        <div class="field">
+          <label for="exc-note">Nota corta (opcional)</label>
+          <input id="exc-note" type="text" maxlength="80" placeholder="Ej. Cambio Binance P2P, casa de cambio...">
+        </div>
+
+        <p class="helper-note">Mueve dinero entre cuentas sin registrarse como gasto ni ingreso.</p>
+
+        <button id="exc-submit-btn" type="submit" class="btn btn-blue btn-block">Registrar cambio</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Registrar Deuda -->
+  <div id="debt-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="debt-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="debt-modal-title">Nueva deuda</h3>
+        <button id="debt-modal-close" type="button" class="icon-btn" aria-label="Cerrar">✕</button>
+      </div>
+
+      <form id="form-debt" class="stack-form" novalidate>
+        <div class="field">
+          <label>Tipo</label>
+          <div class="seg-control full-width" id="debt-form-dir-group">
+            <button type="button" class="seg-btn active" data-dir="receivable">Me deben</button>
+            <button type="button" class="seg-btn" data-dir="payable">Yo debo</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="debt-person">Persona o entidad</label>
+          <input id="debt-person" type="text" maxlength="50" placeholder="Ej. Carlos Pérez" required>
+        </div>
+
+        <div class="field">
+          <label>Cuenta / Moneda</label>
+          <div class="cur-selector" id="debt-currency-group">
+            <button type="button" class="cur-btn active" data-cur="USD">USD</button>
+            <button type="button" class="cur-btn" data-cur="USDT">USDT</button>
+            <button type="button" class="cur-btn" data-cur="COP">COP</button>
+            <button type="button" class="cur-btn" data-cur="VES">Bs</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="debt-amount">Monto</label>
+          <input id="debt-amount" type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="0.00" required>
+        </div>
+
+        <div class="field">
+          <label for="debt-note">Nota (opcional)</label>
+          <input id="debt-note" type="text" maxlength="80" placeholder="Ej. Préstamo para pasaje">
+        </div>
+
+        <button id="debt-submit-btn" type="submit" class="btn btn-primary btn-block">Guardar deuda</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirmación -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-dialog">
+      <h3 id="confirm-title">Confirmar acción</h3>
+      <p id="confirm-message" class="muted-text"></p>
+      <div class="dialog-actions">
+        <button id="confirm-cancel-btn" type="button" class="btn btn-secondary">Cancelar</button>
+        <button id="confirm-ok-btn" type="button" class="btn btn-coral">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./js/db.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
